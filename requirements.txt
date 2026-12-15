@@ -1,0 +1,6 @@
+mcp==1.29.0
+pydantic>=2.11,<3
+httpx>=0.28,<1
+starlette>=0.48,<2
+uvicorn>=0.31.1,<1
+openai>=2,<4
