@@ -1,6 +1,6 @@
 # V9 runtime sequence
 
-The following diagram describes the normal 30-minute request as implemented by the v9 code. It is not derived from any vendor's reconstructed diagram.
+The following diagram is based on the merged runtime log for the 30-minute 11:02:40 UTC run. Its MCP tool-call trace is `8f8fd8bf1386`.
 
 ```mermaid
 sequenceDiagram
@@ -13,48 +13,64 @@ sequenceDiagram
     participant Weather as Weather MCP
     participant API as Open-Meteo
 
-    User->>Agent: --once --minutes 30
+    User->>Agent: 30-minute rain question
 
     rect rgb(248, 250, 252)
         Note over Agent,MCP: MCP discovery
-        Agent->>MCP: initialize / tools/list
-        MCP->>Weather: Forward tools/list
+        Agent->>MCP: initialize
+        MCP->>Weather: initialize
+        Weather-->>MCP: MCP capabilities
+        MCP-->>Agent: MCP capabilities
+        Agent->>MCP: tools/list
+        MCP->>Weather: tools/list
         Weather-->>MCP: get_rain_forecast schema
         MCP-->>Agent: Discovered tool schema
     end
 
     rect rgb(245, 243, 255)
-        Note over Agent,Provider: Phase 1 — Model inference and tool selection
-        Agent->>LLM: Chat Completions: task + tool schema
-        LLM->>Provider: Forward Chat Completions request
-        Provider-->>LLM: Streamed tool call
-        LLM-->>Agent: Tool call: get_rain_forecast
-        LLM->>LLM: Record usage and update running token totals
+        Note over Agent,Provider: Phase 1 — Inference and tool selection
+        Agent->>LLM: POST /chat/completions
+        LLM->>Provider: Chat Completions request
+        Provider-->>LLM: HTTP 200, text/event-stream
+        LLM-->>Agent: Streamed tool call
+        Note right of LLM: 490 request tokens
+        LLM->>LLM: Running total: 4,268 tokens
     end
 
     rect rgb(236, 253, 245)
         Note over Agent,API: Phase 2 — MCP policy and weather execution
-        Agent->>MCP: tools/call: minutes=30
-        MCP->>MCP: Independent policy check: 30-minute maximum
-        MCP->>Weather: Forward allowed tools/call
-        Weather->>API: GET 15-minute rain forecast
-        API-->>Weather: Forecast data
-        Weather-->>MCP: Structured 15-minute windows
+        Agent->>MCP: tools/call, minutes=30<br/>Trace: 8f8fd8bf1386
+        MCP->>MCP: Policy check: ALLOW
+        MCP->>Weather: Forward tools/call
+        Weather->>API: GET 15-minute forecast
+        API-->>Weather: HTTP 200, zero rain
+        Weather->>Weather: Create three 15-minute windows
+        Weather-->>MCP: Structured RainForecast
         MCP-->>Agent: Structured tool result
     end
 
     rect rgb(254, 249, 235)
-        Note over Agent,Provider: Phase 3 — Final answer and accounting
-        Agent->>LLM: Chat Completions: conversation + tool result
-        LLM->>Provider: Forward Chat Completions request
-        Provider-->>LLM: Streamed final answer
+        Note over Agent,Provider: Phase 3 — Final synthesis and accounting
+        Agent->>LLM: Conversation + structured tool result
+        LLM->>Provider: Chat Completions request
+        Provider-->>LLM: HTTP 200, text/event-stream
         LLM-->>Agent: Streamed final answer
-        LLM->>LLM: Record usage and update running token totals
-        Agent-->>User: Concise rain forecast
+        LLM->>LLM: Record 623 response-turn tokens
+        LLM->>LLM: Running total: 4,891 tokens
+        Agent-->>User: No rain forecast for next 30 minutes
     end
 
     Note over MCP,Weather: For 60 minutes, the MCP Gateway denies the call<br/>before Weather MCP or Open-Meteo is contacted.
 ```
+
+## Runtime evidence
+
+- The first LLM turn used 388 prompt and 102 completion tokens: 490 total.
+- The second LLM turn used 543 prompt and 80 completion tokens: 623 total.
+- The second turn raised the gateway's running prompt/completion/total totals to 3,957 / 934 / 4,891.
+- The MCP Gateway allowed `minutes=30` for trace `8f8fd8bf1386`.
+- Weather MCP received three 15-minute forecast windows with `0.0 mm` rain from Open-Meteo.
+- The final model answer stated that no rain was forecast for Bognor Regis in the next 30 minutes.
 
 ## Component responsibilities
 

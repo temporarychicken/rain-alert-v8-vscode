@@ -76,38 +76,51 @@ sequenceDiagram
     participant Weather as Weather MCP
     participant API as Open-Meteo
 
-    User->>Agent: --once --minutes 30
-    Agent->>MCP: initialize / tools/list
-    MCP-->>Agent: get_rain_forecast schema
+    User->>Agent: 30-minute rain question
+
+    rect rgb(248, 250, 252)
+        Note over Agent,MCP: MCP discovery
+        Agent->>MCP: initialize
+        MCP->>Weather: initialize
+        Weather-->>MCP: MCP capabilities
+        MCP-->>Agent: MCP capabilities
+        Agent->>MCP: tools/list
+        MCP->>Weather: tools/list
+        Weather-->>MCP: get_rain_forecast schema
+        MCP-->>Agent: Discovered tool schema
+    end
 
     rect rgb(245, 243, 255)
-        Note over Agent,Provider: Phase 1 — Model inference and tool selection
-        Agent->>LLM: Task and discovered tool schema
+        Note over Agent,Provider: Phase 1 — Inference and tool selection
+        Agent->>LLM: POST /chat/completions
         LLM->>Provider: Chat Completions request
-        Provider-->>LLM: Streamed tool call
-        LLM-->>Agent: Tool call
-        LLM->>LLM: Record usage and running token totals
+        Provider-->>LLM: HTTP 200, text/event-stream
+        LLM-->>Agent: Streamed tool call
+        Note right of LLM: 490 request tokens
+        LLM->>LLM: Running total: 4,268 tokens
     end
 
     rect rgb(236, 253, 245)
         Note over Agent,API: Phase 2 — MCP policy and weather execution
-        Agent->>MCP: tools/call, minutes=30
-        MCP->>MCP: Independent 30-minute policy check
-        MCP->>Weather: Forward allowed call
-        Weather->>API: Retrieve forecast
-        API-->>Weather: 15-minute weather data
-        Weather-->>MCP: Structured forecast
-        MCP-->>Agent: Forecast result
+        Agent->>MCP: tools/call, minutes=30<br/>Trace: 8f8fd8bf1386
+        MCP->>MCP: Policy check: ALLOW
+        MCP->>Weather: Forward tools/call
+        Weather->>API: GET 15-minute forecast
+        API-->>Weather: HTTP 200, zero rain
+        Weather->>Weather: Create three 15-minute windows
+        Weather-->>MCP: Structured RainForecast
+        MCP-->>Agent: Structured tool result
     end
 
     rect rgb(254, 249, 235)
-        Note over Agent,Provider: Phase 3 — Final answer and accounting
-        Agent->>LLM: Conversation and tool result
+        Note over Agent,Provider: Phase 3 — Final synthesis and accounting
+        Agent->>LLM: Conversation + structured tool result
         LLM->>Provider: Chat Completions request
-        Provider-->>LLM: Streamed answer
-        LLM-->>Agent: Final answer
-        LLM->>LLM: Record usage and running totals
-        Agent-->>User: Concise rain forecast
+        Provider-->>LLM: HTTP 200, text/event-stream
+        LLM-->>Agent: Streamed final answer
+        LLM->>LLM: Record 623 response-turn tokens
+        LLM->>LLM: Running total: 4,891 tokens
+        Agent-->>User: No rain forecast for next 30 minutes
     end
 
     Note over MCP,Weather: The 60-minute case is denied by the MCP Gateway<br/>before Weather MCP or Open-Meteo is contacted.
