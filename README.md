@@ -35,7 +35,7 @@ $env:GROQ_API_KEY = ([pscredential]::new('Groq', (Read-Host 'Groq API key' -AsSe
 .\.venv\Scripts\python.exe rain_agent.py --once --minutes 30
 ```
 
-The agent uses `http://127.0.0.1:8002/v1` by default. Set `LLM_GATEWAY_URL` to override it, or set `OPENAI_BASE_URL` to call another OpenAI-compatible provider directly.
+The agent uses `http://127.0.0.1:8002/v1` by default. Set `LLM_GATEWAY_URL` to use another gateway. To bypass the gateway, set `RAIN_ALERT_DIRECT_LLM=1` and configure `OPENAI_BASE_URL` plus `OPENAI_API_KEY`, or use GroqCloud with `GROQ_API_KEY`.
 
 **Window 5 · Shared transcript**
 

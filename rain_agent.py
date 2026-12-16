@@ -306,10 +306,17 @@ def main() -> int:
             follow_logs(LOG_DIR)
             return 0
         configured_url = os.environ.get("OPENAI_BASE_URL")
-        base_url = (configured_url or os.environ.get("LLM_GATEWAY_URL") or LLM_GATEWAY_URL).rstrip("/")
+        gateway_url = os.environ.get("LLM_GATEWAY_URL")
+        if gateway_url:
+            base_url = gateway_url.rstrip("/")
+        elif os.environ.get("RAIN_ALERT_DIRECT_LLM") == "1":
+            base_url = os.environ.get("OPENAI_BASE_URL") or GROQ_URL
+        else:
+            base_url = LLM_GATEWAY_URL
+
         if base_url == GROQ_URL:
             api_key = os.environ.get("GROQ_API_KEY")
-        elif configured_url:
+        elif os.environ.get("RAIN_ALERT_DIRECT_LLM") == "1":
             api_key = os.environ.get("OPENAI_API_KEY")
         else:
             api_key = os.environ.get("LLM_GATEWAY_API_KEY") or "local-rain-agent"
