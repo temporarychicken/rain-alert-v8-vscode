@@ -22,6 +22,7 @@ from completion_log import (
 
 MCP_URL = "http://127.0.0.1:8001/mcp"
 GROQ_URL = "https://api.groq.com/openai/v1"
+LLM_GATEWAY_URL = "http://127.0.0.1:8002/v1"
 DEFAULT_MODEL = "openai/gpt-oss-20b"
 DEFAULT_TASK = "Is rain expected in Bognor Regis in the next {minutes} minutes?"
 CHECK_INTERVAL_MINUTES = 10
@@ -78,6 +79,7 @@ async def model_turn(client, model: str, messages: list[dict], tools: list[dict]
     """Read one streamed Chat Completions turn and assemble its text and tool calls."""
     payload = {
         "model": model, "messages": messages, "tools": tools, "tool_choice": "auto", "stream": True,
+        "stream_options": {"include_usage": True},
         "max_completion_tokens": 1024,
     }
     if not tools:
@@ -95,7 +97,9 @@ async def model_turn(client, model: str, messages: list[dict], tools: list[dict]
     calls = {}
     finish = None
     try:
-        async with client.chat.completions.with_streaming_response.create(**payload) as response:
+        async with client.chat.completions.with_streaming_response.create(
+            **payload, extra_headers={TRACE_HEADER: trace_id}
+        ) as response:
             transcript.write(f"{inbound} HTTP {response.status_code}", response.headers.get("content-type", ""))
             stream = await response.parse()
             async for chunk in stream:
@@ -302,10 +306,13 @@ def main() -> int:
             follow_logs(LOG_DIR)
             return 0
         configured_url = os.environ.get("OPENAI_BASE_URL")
-        base_url = (configured_url or GROQ_URL).rstrip("/")
-        api_key = os.environ.get("GROQ_API_KEY") if base_url == GROQ_URL else None
-        if not api_key and configured_url:
+        base_url = (configured_url or os.environ.get("LLM_GATEWAY_URL") or LLM_GATEWAY_URL).rstrip("/")
+        if base_url == GROQ_URL:
+            api_key = os.environ.get("GROQ_API_KEY")
+        elif configured_url:
             api_key = os.environ.get("OPENAI_API_KEY")
+        else:
+            api_key = os.environ.get("LLM_GATEWAY_API_KEY") or "local-rain-agent"
         if not api_key:
             parser.error("Set GROQ_API_KEY, or set OPENAI_BASE_URL and its matching OPENAI_API_KEY.")
         with closing(CompletionLog(LOG_DIR, args.log_bytes)) as transcript:

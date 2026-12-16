@@ -25,6 +25,7 @@ All three Python processes run in the same Windows environment. The fourth Power
 | v5–v6 | The transcript added real JSON-RPC bodies on both MCP hops and correlated Open-Meteo HTTP request and response logging. |
 | v7 | GroqCloud provided an optional streamed summary of the Python app's forecast conclusion. The live trace confirmed API compatibility and showed text deltas and the final completion. |
 | v8 | The model receives the task and discovered tool definitions before the weather call. It selects the tool and arguments, receives the forecast data or policy denial, and generates the answer. |
+| v9 | The v9 architecture adds a separate LLM gateway on port 8002. The agent sends OpenAI-compatible Chat Completions requests to it by default. The gateway forwards requests to GroqCloud or another configured provider, asks for streamed usage metadata, and writes running prompt, completion and total token counts to the existing shared log. The MCP gateway remains independently responsible for forecast lookahead policy on port 8001. This keeps model-traffic governance and tool-execution governance separate while allowing both to be consolidated behind a future commercial AI gateway. |
 
 ## Accepted live v8 run
 
@@ -38,7 +39,7 @@ The pre-release integration checks also exercised a 60-minute proxy denial, dyna
 
 ## Trace and future work
 
-- Keep tool discovery, model choice, tool execution, proxy policy and final model judgement distinct in logs and diagrams.
+- Keep tool discovery, model choice, tool execution, MCP gateway policy, LLM gateway usage and final model judgement distinct in logs and diagrams.
 - Use only observed messages in log-derived diagrams. Group streamed deltas for readability and keep the relevant trace IDs.
-- Record follow-up ideas in `ROADMAP.md`. The AI gateway is parked.
+- Record follow-up ideas in `ROADMAP.md`. The separate v9 MCP and LLM gateways remain candidates for future consolidation behind a unified AI gateway.
 - The original ChatGPT conversation is the private historical record. This handoff captures the project decisions and verified behaviour without copying the full chat, raw logs or credentials.
