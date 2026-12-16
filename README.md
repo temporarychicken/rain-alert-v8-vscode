@@ -60,3 +60,57 @@ The trace pairs a model `TOOL CALL` with `TOOL DISPATCH`, the MCP call and the O
 The model gets forecast windows or policy errors. Credentials stay in environment variables, and the trace records request bodies without authentication headers.
 
 The LLM gateway logs every completed or failed model call as `LLM TOKEN TOTAL [...]`, including prompt, completion, total and running token counts. It records usage whenever the provider includes usage metadata, while unavailable usage is logged explicitly as `null`.
+
+## V9 runtime sequence
+
+The normal 30-minute flow has three visible phases: model inference and tool selection, MCP policy and weather execution, and final answer synthesis with token accounting.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Agent
+    participant LLM as LLM Gateway
+    participant Provider as LLM Provider
+    participant MCP as MCP Gateway
+    participant Weather as Weather MCP
+    participant API as Open-Meteo
+
+    User->>Agent: --once --minutes 30
+    Agent->>MCP: initialize / tools/list
+    MCP-->>Agent: get_rain_forecast schema
+
+    rect rgb(245, 243, 255)
+        Note over Agent,Provider: Phase 1 — Model inference and tool selection
+        Agent->>LLM: Task and discovered tool schema
+        LLM->>Provider: Chat Completions request
+        Provider-->>LLM: Streamed tool call
+        LLM-->>Agent: Tool call
+        LLM->>LLM: Record usage and running token totals
+    end
+
+    rect rgb(236, 253, 245)
+        Note over Agent,API: Phase 2 — MCP policy and weather execution
+        Agent->>MCP: tools/call, minutes=30
+        MCP->>MCP: Independent 30-minute policy check
+        MCP->>Weather: Forward allowed call
+        Weather->>API: Retrieve forecast
+        API-->>Weather: 15-minute weather data
+        Weather-->>MCP: Structured forecast
+        MCP-->>Agent: Forecast result
+    end
+
+    rect rgb(254, 249, 235)
+        Note over Agent,Provider: Phase 3 — Final answer and accounting
+        Agent->>LLM: Conversation and tool result
+        LLM->>Provider: Chat Completions request
+        Provider-->>LLM: Streamed answer
+        LLM-->>Agent: Final answer
+        LLM->>LLM: Record usage and running totals
+        Agent-->>User: Concise rain forecast
+    end
+
+    Note over MCP,Weather: The 60-minute case is denied by the MCP Gateway<br/>before Weather MCP or Open-Meteo is contacted.
+```
+
+A fuller participant and responsibility description is in [V9 runtime sequence](docs/V9_SEQUENCE.md).

@@ -12,7 +12,7 @@ The proxy permits weather calls up to 30 minutes and logs its decision. The weat
 
 The MCP leg uses JSON-RPC over Streamable HTTP. The model leg uses GroqCloud's OpenAI-compatible Chat Completions endpoint. The agent's role is orchestration. The proxy owns enforcement, and the weather tool owns deterministic data retrieval and normalisation.
 
-All three Python processes run in the same Windows environment. The fourth PowerShell window follows the combined log. See the README for current launch commands, API environment variables and demo scenarios.
+All five v9 processes run in the same Windows environment: Weather MCP, MCP gateway, LLM gateway, agent and shared-log follower. See the README for current launch commands, API environment variables and demo scenarios. The [V9 runtime sequence](V9_SEQUENCE.md) shows MCP discovery, model inference, tool policy, weather execution and token accounting.
 
 ## How the demo evolved
 
