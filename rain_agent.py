@@ -80,7 +80,7 @@ async def model_turn(client, model: str, messages: list[dict], tools: list[dict]
     payload = {
         "model": model, "messages": messages, "tools": tools, "tool_choice": "auto", "stream": True,
         "stream_options": {"include_usage": True},
-        "max_completion_tokens": 1024,
+        "max_completion_tokens": 2048,
     }
     if not tools:
         payload.pop("tools")
